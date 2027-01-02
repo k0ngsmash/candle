@@ -16,6 +16,9 @@ use crate::engine::identity::Deliberation;
 /// What stands at the head of the last line of a program that waited: what goes on.
 const GOES_ON: &str = "still running:";
 
+/// What stands at the head of the answer of a program that came to its end.
+const ENDED: &str = " done after ";
+
 /// The words a world's programs print that say how a wake is to be thought about.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -26,6 +29,8 @@ pub struct WakeWords {
     pub off: Vec<String>,
     /// Much hangs on it, and it can wait for a long thought.
     pub deep: Vec<String>,
+    /// The program only said something for the character, which has nothing to read of it.
+    pub spoke: Vec<String>,
 }
 
 impl WakeWords {
@@ -35,6 +40,19 @@ impl WakeWords {
             None | Some(Value::Null) => Ok(Self::default()),
             Some(said) => from_value(said.clone()).map_err(|e| e.to_string()),
         }
+    }
+
+    /// Whether `answer`, what a program in front came to, is no more than that the
+    /// character has spoken: one program, which ended well and first says so. Nothing in
+    /// that calls for another turn.
+    pub fn only_spoke(&self, answer: &str) -> bool {
+        let mut lines = answer.lines().filter(|l| !l.trim().is_empty());
+        let (Some(head), Some(said)) = (lines.next(), lines.next()) else {
+            return false;
+        };
+        let is_told = |l: &str| l.starts_with(char::is_whitespace);
+        let others = lines.take_while(|l| !l.starts_with(GOES_ON));
+        head.contains(ENDED) && is_told(said) && holds(said, &self.spoke) && others.fold(true, |all, l| all && is_told(l))
     }
 }
 
@@ -201,6 +219,23 @@ mod tests {
             Weight::of_events(&[spoken, happened]),
             Some(Weight::Decision)
         );
+    }
+
+    /// **Who has only spoken is told nothing it must act on**, and who was refused is.
+    #[test]
+    fn what_a_program_said_for_it_is_nothing_to_read() {
+        let file = json!({"spoke": ["written to "]});
+        let words = WakeWords::of(Some(&file)).unwrap();
+        let goes_on = "still running: count";
+        let told = format!("tell done after 0s\n  written to Ann: \"come\"\n{goes_on}");
+        assert!(words.only_spoke(&told));
+        assert!(!words.only_spoke("count done after 2s\n  counted 9"));
+        assert!(!words.only_spoke("tell PANIC after 0s\n  not written to Ann: written to "));
+        let more = "tell done after 0s\n  written to Ann\ncount done after 9s\n  counted 9";
+        assert!(!words.only_spoke(more));
+        let heard = "wait done after 9s\n  Ann wrote to you\ntell done after 0s\n  written to Ann";
+        assert!(!words.only_spoke(heard));
+        assert!(!WakeWords::default().only_spoke("written to Ann"));
     }
 
     /// Words that are no lists are an error, and none are none.

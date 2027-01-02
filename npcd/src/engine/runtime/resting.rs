@@ -4,7 +4,8 @@
 //! A character that is done writes itself a note, or makes no call, and would be asked
 //! again at once. So it rests with the program its world names, as if it had started that
 //! in front: what reaches it or the end of a job ends the rest, and it reads that it
-//! rested and what woke it. One whose turns are the same over and over rests too.
+//! rested and what woke it. One whose turns are the same over and over rests too, and so does
+//! one that only spoke.
 
 use super::*;
 use crate::engine::workspace::acts::RUN;
@@ -25,6 +26,8 @@ pub(super) enum Why {
     Done,
     /// It does the same over and over.
     Looped,
+    /// All it did was to say something.
+    Spoke,
 }
 
 /// The program in front that a turn ended with.
@@ -77,6 +80,7 @@ impl Runtime {
         let why = match why {
             Why::Done => "You had nothing more to do",
             Why::Looped => LOOPED,
+            Why::Spoke => "That was all you did",
         };
         Some(format!(
             "{why}, so you rested with `{command}`. This ended it:"
@@ -113,7 +117,7 @@ impl Runtime {
     }
 
     /// Wait for the program in `front`, and give `npc` its answer. One that has made the
-    /// same call over and over rests before it reads it. `false` when it was retired.
+    /// same call over and over, or only spoke, rests before it reads it. `false` when it was retired.
     pub(super) async fn answer_front(&self, npc: u64, front: Front) -> bool {
         let Some(mut line) = self.wait_in_front(npc).await else {
             return false;
@@ -123,9 +127,16 @@ impl Runtime {
         }
         let calls = front.calls.as_deref();
         let looped = calls.is_some_and(|calls| self.loops(npc, calls, &line, front.news));
+        // Each word said would bring a turn at once, and with nothing new in it the next word.
+        let spoke = self.workspaces.with(npc, |held| held.words.only_spoke(&line));
+        let why = match (looped, spoke) {
+            (true, _) => Some(Why::Looped),
+            (false, true) => Some(Why::Spoke),
+            (false, false) => None,
+        };
         let mut alone = false;
-        if looped && !self.is_wanted(npc) {
-            match self.rest(npc, Why::Looped).await {
+        if let Some(why) = why.filter(|_| !self.is_wanted(npc)) {
+            match self.rest(npc, why).await {
                 Some(rest) => {
                     let Some(ended) = self.wait_in_front(npc).await else {
                         return false;

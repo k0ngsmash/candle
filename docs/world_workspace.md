@@ -387,7 +387,13 @@ How one ended is `job`, `how` (`done`, `panic`, `error`, `stopped`), `after_s`, 
     quick: ["FIRE:"]            # a line that holds one cannot wait for a long thought
     off: ["the time is up"]     # a line that holds one says that nothing was the matter
     deep: ["has declared war"]  # a line that holds one is worth a long thought
+    spoke: ["written to "]      # a program that says this has only spoken for the character
   ```
+
+- **Who has only spoken rests.** A line in a chat is said within a second, and its answer, which tells nothing, would
+  bring the next turn at once; with nothing new in that, the character writes the next line. So where all that a turn
+  waited for was one program that ended well and whose first line holds a `spoke` word, npcd begins the rest as it does
+  for one that is done, unless something waits already, and the word and what ended the rest are read together.
 
 - **A turn ends with a line that asks for a short thought,** the decision first and nothing of what was read said
   again: a sentence or three where it thinks a little, a paragraph where it thinks well. Where it thinks at length the line

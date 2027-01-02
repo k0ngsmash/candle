@@ -21,7 +21,7 @@ pub(super) mod tests {
     use serde_json::from_value;
     use tokio::net::TcpListener;
     use tokio::sync::watch;
-    use tokio::time::timeout;
+    use tokio::time::{sleep, timeout};
 
     use super::super::resting::{is_done, Front, Why};
     use super::super::tests_support::tests::{act, embody, vaulted, WORLD};
@@ -31,6 +31,7 @@ pub(super) mod tests {
     use crate::engine::mind::{past_marker, INTO_THE_CALL};
     use crate::engine::mission_gen::world::Draw;
     use crate::engine::tools::{specs_within, ACTS_PER_TURN};
+    use crate::engine::workspace::weight::WakeWords;
 
     pub(in super::super) const NPC: u64 = 7;
 
@@ -473,6 +474,47 @@ pub(super) mod tests {
             told.ends_with("wait done after 5s\n  the time is up"),
             "{told}"
         );
+    }
+
+    /// **Who has only spoken rests**, and reads what ended the rest together with the word it
+    /// has said, in one turn.
+    #[tokio::test]
+    async fn a_character_that_only_spoke_is_put_to_rest() {
+        let (rt, world) = playing().await;
+        let base = rt.views.workspace(WORLD).unwrap().base().to_string();
+        let file = json!({"attached": base, "workspace": true, "rest": "wait --most 2h",
+            "thinking": {"spoke": ["written to "]}});
+        rt.views.follow([(WORLD, &file)]);
+        rt.workspaces.with(NPC, |held| {
+            held.words = Arc::new(WakeWords::of(Some(&file["thinking"])).unwrap());
+        });
+        let ws = rt.workspace_of(NPC).await.unwrap();
+        rt.run_program(NPC, &ws, "tell Ann come", false).await.unwrap();
+        world.end("tell", "done", &["written to Ann: \"come\""]);
+        let owed = Owed {
+            answers: vec![String::new()],
+            slot: 0,
+            row: "run — tell Ann come".into(),
+        };
+        let front = Front { owed, rest: None, calls: None, news: false };
+        rt.scheduler.think_again(NPC);
+        let acts = |_: &_, _: &_| vec!["run — tell Ann come".into()];
+        assert!(rt.scheduler.tick(NPC, 0, 0, |_, _| acts(&(), &())).is_some());
+        let ends = async {
+            while world.asked("start").len() < 2 {
+                sleep(Duration::from_millis(5)).await;
+            }
+            world.end("wait", "done", &["Ann comes"]);
+        };
+        let (answered, ()) = tokio::join!(timeout(SOON, rt.answer_front(NPC, front)), ends);
+        assert!(answered.unwrap());
+        assert_eq!(world.asked("start")[1]["command"], "wait --most 2h");
+        let told = rt
+            .scheduler
+            .window_of(NPC, |w| w.turns().last().unwrap().text.clone())
+            .unwrap();
+        assert!(told.contains("written to Ann") && told.contains("That was all you did"), "{told}");
+        assert!(told.ends_with("Ann comes"), "{told}");
     }
 
     /// **A note that stands in the journal is not written again**, and says so.
