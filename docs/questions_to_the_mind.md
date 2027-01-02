@@ -60,21 +60,25 @@ It answers `{}`, or refuses: the question is closed, or the answer does not fit 
 
 ## 4. What a program writes
 
-    from std.deciding import choice, number, decide, pose
+    from std.deciding import NONE, ask_mind, offer_number, offer_words, put_question
 
-    said = decide("Four of yours have fallen. ...",
-                  act=choice("press on", "fall back and heal", "go home", otherwise="go home"),
-                  break_off_at=number(1, 24, otherwise=4),
-                  within=40, thinking="quick")
+    said = ask_mind("Four of yours have fallen. ...",
+                    act=offer_words("press on", "fall back and heal", "go home", NONE, otherwise="go home"),
+                    break_off_at=offer_number(1, 24, otherwise=4),
+                    within=40, thinking="quick")
     if said.act == "go home": ...
 
-`decide` sleeps until the answer. `pose` takes the same and gives the question back at once, so a
-fight goes on: `question.read()` is None while it is open and the answer afterwards. `said.asked` is
-False when the answer is the fallback, and `said.why` is the mind's reason.
+`ask_mind` sleeps until the answer. `put_question` takes the same and gives the question back at
+once, so a fight goes on: `question.take_answer()` is None while it is open and the answer
+afterwards, and `question.wait_told()` sleeps on it. `NONE` is "none of these": it ends the program
+with a `Panic`, which wakes the mind with every tool it has. `said.why` is the mind's reason.
 
-Underneath are two natives of the engine's (`crates/script`), `pose(question, fields, within,
-thinking)` and `read_answer(ask)`; an answer is an event of the run's, `answered`. A question is kept
-with its run, so it outlives a restart of the game.
+Underneath are three natives of the engine's (`crates/script`): `pose(question, fields, within,
+thinking)` gives a number at once, `read_answer(ask)` and `wait_answer(ask)` give what came of it. A
+question is kept with its run, so it outlives a restart of the game.
+
+The game tells the link of open questions by a message of its own, `RequestQuestions`, which also
+says that a mind is there: a tower for which nobody asks has every question closed as it is put.
 
 ## 5. What is worth a question
 
