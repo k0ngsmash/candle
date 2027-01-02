@@ -95,7 +95,10 @@ impl Runtime {
 
     /// Whether something waits that would end a rest of `npc`'s at once.
     pub(super) fn is_wanted(&self, npc: u64) -> bool {
-        self.scheduler.is_woken(npc) || self.workspaces.with(npc, |held| !held.ended.is_empty())
+        self.scheduler.is_woken(npc)
+            || self.workspaces.with(npc, |held| {
+                !held.ended.is_empty() || held.questions.any(Instant::now())
+            })
     }
 
     /// Whether `npc`, whose turn made `calls` and read `answer`, does the same over and

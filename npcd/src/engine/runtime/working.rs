@@ -8,6 +8,7 @@ use super::*;
 use crate::engine::identity::Deliberation;
 use crate::engine::marks::unmarked;
 use crate::engine::tools::JobNames;
+use crate::engine::workspace::answer_act::ANSWER;
 use crate::engine::workspace::calls::{Failed, Started};
 use crate::engine::workspace::note_act::{JOURNAL_NOTE, NOTED, STANDS};
 use crate::engine::workspace::weight::Weight;
@@ -149,11 +150,14 @@ impl Runtime {
         act: &Act,
         source: &ActSource,
     ) -> Option<Recorded> {
-        workspace::acts::named(act.tool)?;
-        if *source != ActSource::Mind {
+        let answers = act.tool == ANSWER.name;
+        if *source != ActSource::Mind || !answers && workspace::acts::named(act.tool).is_none() {
             return None;
         }
         let ws = self.workspace_of(npc).await?;
+        if answers {
+            return Some(self.answer_question(npc, &ws, act).await);
+        }
         // A note is npcd's own to keep, in the turn's row, whatever the world does.
         if act.tool == JOURNAL_NOTE.name {
             let text = act.args.get("text").and_then(Value::as_str).unwrap_or("");

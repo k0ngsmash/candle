@@ -12,7 +12,9 @@ use std::mem::take;
 use super::resting::{calls_of, is_done, Front, Why};
 use super::working::NOT_LAST;
 use super::*;
+use crate::engine::identity::Deliberation;
 use crate::engine::mind::Wake;
+use crate::engine::workspace::answer_act::ANSWER;
 
 /// How long a character must go without news before the standing task is
 /// restated to it.
@@ -167,7 +169,7 @@ pub(super) async fn character_loop(rt: Arc<Runtime>, id: u64) {
             // Its jobs as they are now: what the grammar names, and what ended is told.
             rt.hear_of_jobs(id).await;
             rt.begin_decision(id);
-            let within = rt.within(id);
+            let mut within = rt.within(id);
             // The standpoint the grammar above was built from, captured at the
             // same pre-decode instant. A device act the character then chooses is
             // reach-checked against this position rather than wherever the
@@ -192,6 +194,9 @@ pub(super) async fn character_loop(rt: Arc<Runtime>, id: u64) {
                 same_wake = false;
                 continue;
             };
+            // What one of its programs asks: the turn is about that, and held to it.
+            let question = rt.put_question(id).await;
+            within.question = question.as_ref().map(|q| q.form.clone());
             // What the world opens the turn with, from wherever it runs.
             let opening = rt.begin_turn(id).await;
             // A journey on its mission that ends where it now stands is done, and
@@ -247,8 +252,10 @@ pub(super) async fn character_loop(rt: Arc<Runtime>, id: u64) {
             // **And the turn that carries it out is waited on**: it decodes
             // at `Urgent`, ahead of the cast, for as long as the request
             // stands, and at the conversation's own band once it is told.
+            // So is the one that answers a program, which has little time.
+            let urgent = asked.is_some() || question.is_some();
             minds
-                .set_band(id, asked.as_ref().map(|_| DecodePriority::Urgent))
+                .set_band(id, urgent.then_some(DecodePriority::Urgent))
                 .await;
             if let Some((party, request)) = asked.filter(|_| !fresh) {
                 let table = rt.orders_out(id);
@@ -264,10 +271,15 @@ pub(super) async fn character_loop(rt: Arc<Runtime>, id: u64) {
             let mut awaiting_reflection: Option<(oneshot::Receiver<String>, Owed)> = None;
             let mut waiting_in_front: Option<Front> = None;
             // Whether this is a moment to look back at what has ended.
+            let called = start.events.iter().any(Event::calls);
             let quiet =
-                !same_wake && !rt.has_pressing_ends(id) && !start.events.iter().any(Event::calls);
-            // The programs that ended since it last thought, as a tool's answer.
-            let ends = rt.take_ends(id);
+                !same_wake && !rt.has_pressing_ends(id) && !called && question.is_none();
+            // The programs that ended since it last thought, as a tool's answer. A turn that
+            // can only answer a question leaves them to the next.
+            let ends = match question {
+                Some(_) => None,
+                None => rt.take_ends(id),
+            };
             let told_ends = ends.is_some();
             if let Some(ends) = ends {
                 if let Err(e) = minds.hand(id, &persona, ends).await {
@@ -286,9 +298,25 @@ pub(super) async fn character_loop(rt: Arc<Runtime>, id: u64) {
             let mut seen = rt.listen(&minds, id, persona.world_id).await;
             let news = seen.as_mut().map(|s| take(&mut s.news)).unwrap_or_default();
             let news = rt.tell_news(news, quiet, world_ms, &mut start.events);
+            // Whether it has to see to something beside the question.
+            let more = called || news.presses();
+            // Last of what it reads, and made afresh for each turn.
+            if let Some(question) = &question {
+                start.events.push(Event::new(
+                    rt.scheduler.next_seq(),
+                    world_ms,
+                    Salience::URGENT,
+                    EventKind::Nudge {
+                        text: question.told.clone(),
+                    },
+                ));
+            }
             let rests_with = rt.rests_with(id);
             let wake = Wake {
-                thinking: rt.thinks_about(id, &start.events, news.presses()),
+                thinking: match &question {
+                    Some(q) => Deliberation::from(q.question.thinking),
+                    None => rt.thinks_about(id, &start.events, news.presses()),
+                },
                 rests_with: rests_with.as_deref(),
             };
             if same_wake {
@@ -497,7 +525,10 @@ pub(super) async fn character_loop(rt: Arc<Runtime>, id: u64) {
                             // mission moved — brings it straight back, so
                             // it has a turn in which to use what it was
                             // told.
-                            rt.arm_followup(id, a, took, moved);
+                            // What follows a question is settled when its turn is over.
+                            if question.is_none() {
+                                rt.arm_followup(id, a, took, moved);
+                            }
                         }
                         rt.turned(id, t.parsed.acts.len() + t.parsed.rejected.len());
                         // **A character of a workspace that is done rests**, and so
@@ -513,7 +544,20 @@ pub(super) async fn character_loop(rt: Arc<Runtime>, id: u64) {
                         if works {
                             rt.count_turn(id);
                         }
+                        if question.is_some() {
+                            if let Some(front) = rt.after_question(id, more).await {
+                                rest = Some(format!(
+                                    "You wait for {} again. This ended it:",
+                                    front.job
+                                ));
+                                let row = format!("wait — {}", front.job);
+                                done.push(row.clone());
+                                fronting = Some((answers.len(), row));
+                                answers.push(String::new());
+                            }
+                        }
                         if works
+                            && question.is_none()
                             && fronting.is_none()
                             && reflecting.is_none()
                             && t.parsed.rejected.is_empty()
@@ -563,7 +607,8 @@ pub(super) async fn character_loop(rt: Arc<Runtime>, id: u64) {
                             // and a file read and changed, as often as need be.
                             .filter(|(a, _)| {
                                 within.workspace.is_none()
-                                    || workspace::acts::named(a.tool).is_none()
+                                    || a.tool != ANSWER.name
+                                        && workspace::acts::named(a.tool).is_none()
                             })
                             .map(|(a, (back, landed))| {
                                 let took = match body::is_device(a.tool) {

@@ -7,6 +7,7 @@
 //! tool's answer, and is never an instruction.
 //!
 //! - `acts`: the tools, and what the prompt says of each;
+//! - `answer_act`, `question`, `questions`: what a program asks the mind, and its answer;
 //! - `calls`: the world's addresses, and what goes out and comes back;
 //! - `file_acts`, `file_calls`, `file_told`: the same of the files;
 //! - `held`: the jobs of each character as npcd last heard of them;
@@ -23,6 +24,7 @@
 //! - `weight`: how hard a character thinks about what woke it.
 
 pub mod acts;
+pub mod answer_act;
 pub mod calls;
 pub mod file_acts;
 mod file_calls;
@@ -33,6 +35,8 @@ pub mod lodging;
 pub mod mission_acts;
 pub mod note_act;
 pub mod pace;
+pub mod question;
+pub mod questions;
 pub mod refusals;
 pub mod repeats;
 pub mod rests;

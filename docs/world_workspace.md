@@ -348,10 +348,11 @@ Lines count from 1. A `version` is a string that only the world reads.
 | Address | In | Out |
 |---|---|---|
 | `/workspace/jobs/start` | `for`, `command` | `job`: its name; `waits?`: true for one that does nothing but wait |
-| `/workspace/jobs/wait` | `for`, `jobs`: names, `most_s` | `ended`: those that have, at once when one had already, none when the time is up |
+| `/workspace/jobs/wait` | `for`, `jobs`: names, `most_s`, `asks_known` | `ended`: those that have, at once when one had already, none when the time is up; `asks?`: what its programs ask (`questions_to_the_mind.md` §2), at once too |
 | `/workspace/jobs/output` | `for`, `job`, `from?`, `lines` | `lines`, `from`, `total`; without `from` the last ones |
 | `/workspace/jobs/stop` | `for`, `job` | how it ended |
-| `/workspace/jobs/list` | `for` | `jobs`: each `job`, `command`, `since_ms` (Unix), `state`, `last?` |
+| `/workspace/jobs/list` | `for` | `jobs`: each `job`, `command`, `since_ms` (Unix), `state`, `last?`; `asks?`: every question that is open |
+| `/workspace/jobs/answer` | `for`, `ask`, `answer`, `why` | nothing, or a refusal |
 
 How one ended is `job`, `how` (`done`, `panic`, `error`, `stopped`), `after_s`, `reason?`, `lines`: its last, and
 `pressing?`. A `state` is `running`, `paused` or one of the four.

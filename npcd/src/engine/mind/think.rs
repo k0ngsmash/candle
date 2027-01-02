@@ -95,6 +95,12 @@ impl Minds {
         // collection pins depends on whether that section has sealed.
         let thinking = wake.thinking;
         let turn_grammar = self.grammar_for(thinking, Catalog::ROOM, within);
+        // What its other turns could say, for what is read of them.
+        let unasked = within.question.is_some().then(|| tools::Within {
+            question: None,
+            ..within.clone()
+        });
+        let acting = unasked.as_ref().unwrap_or(within);
         let mut options = TurnOptions {
             assistant_prefill: self.opening(thinking, turn_grammar.is_some()),
             turn_grammar,
@@ -112,13 +118,13 @@ impl Minds {
             // *Locking* note): it is what makes one turn at a time per
             // character true while the rest of the cast decodes concurrently.
             let mut live = resident.conversation.lock().await;
-            options.selection = self.prepare(&mut live, npc_id, persona, within).await;
+            options.selection = self.prepare(&mut live, npc_id, persona, acting).await;
             identity::deliberate(&mut options.selection, thinking);
             if let Some(program) = wake.rests_with {
-                self.fold_rests(&live.sequence, program, within);
+                self.fold_rests(&live.sequence, program, acting);
             }
             if within.workspace.is_some() {
-                self.fold_repeats(&live.sequence, within);
+                self.fold_repeats(&live.sequence, acting);
             }
             self.show(&mut live.sequence, persona, seen).await;
             // The answers to last turn's acts, taken here so they die with the

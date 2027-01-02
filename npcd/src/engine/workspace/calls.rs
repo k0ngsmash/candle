@@ -11,6 +11,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
+use super::question::Question;
 use crate::engine::view::{AttachedWorld, Away};
 
 /// A world's workspace, as one character uses it.
@@ -139,15 +140,26 @@ pub struct Output {
     pub total: usize,
 }
 
-#[derive(Deserialize)]
-struct Jobs {
-    jobs: Vec<Job>,
+/// What the world lists of a character: its jobs, and every question they have open.
+#[derive(Debug, Deserialize)]
+pub struct Listed {
+    pub jobs: Vec<Job>,
+    #[serde(default)]
+    pub asks: Vec<Question>,
 }
 
-#[derive(Deserialize)]
-struct Ends {
-    ended: Vec<Ended>,
+/// What a waiting call came back with: the jobs that have ended, and the questions npcd
+/// had not been told of.
+#[derive(Debug, Deserialize)]
+pub struct Heard {
+    pub ended: Vec<Ended>,
+    #[serde(default)]
+    pub asks: Vec<Question>,
 }
+
+/// What an address answers that has nothing to say.
+#[derive(Deserialize)]
+struct Taken {}
 
 impl Workspace {
     pub fn of(world: Arc<AttachedWorld>, character: u64) -> Self {
@@ -159,12 +171,28 @@ impl Workspace {
         self.ask("jobs/start", json!({ "command": command })).await
     }
 
-    /// Wait up to `most` for any of `jobs` to have ended, and say which have: at once
-    /// when one already had, and none when the time is up.
-    pub async fn wait(&self, jobs: &[String], most: Duration) -> Result<Vec<Ended>, Failed> {
-        let fields = json!({ "jobs": jobs, "most_s": most.as_secs() });
-        let ends: Ends = self.ask_waiting("jobs/wait", fields, most).await?;
-        Ok(ends.ended)
+    /// Wait up to `most` for any of `jobs` to have ended or to ask what is not among the
+    /// `known` questions: at once when one already had, and nothing when the time is up.
+    pub async fn wait(
+        &self,
+        jobs: &[String],
+        known: &[String],
+        most: Duration,
+    ) -> Result<Heard, Failed> {
+        let fields = json!({ "jobs": jobs, "asks_known": known, "most_s": most.as_secs() });
+        self.ask_waiting("jobs/wait", fields, most).await
+    }
+
+    /// Answer the question `ask`.
+    pub async fn answer(
+        &self,
+        ask: &str,
+        answer: &Map<String, Value>,
+        why: &str,
+    ) -> Result<(), Failed> {
+        let fields = json!({ "ask": ask, "answer": answer, "why": why });
+        let _: Taken = self.ask("jobs/answer", fields).await?;
+        Ok(())
     }
 
     /// The last `lines` that `job` printed.
@@ -177,10 +205,9 @@ impl Workspace {
         self.ask("jobs/stop", json!({ "job": job })).await
     }
 
-    /// Every job of the character's the world knows of.
-    pub async fn list(&self) -> Result<Vec<Job>, Failed> {
-        let jobs: Jobs = self.ask("jobs/list", json!({})).await?;
-        Ok(jobs.jobs)
+    /// Every job of the character's the world knows of, and what they ask.
+    pub async fn list(&self) -> Result<Listed, Failed> {
+        self.ask("jobs/list", json!({})).await
     }
 
     /// Put `fields` to the address `at`, for this character.
@@ -230,6 +257,15 @@ mod tests {
         assert_eq!(state("panic"), Some(State::Ended(How::Panic)));
         assert_eq!(state("done"), Some(State::Ended(How::Done)));
         assert_eq!(state("asleep"), None);
+    }
+
+    /// A world that knows no questions asks none.
+    #[test]
+    fn a_world_may_ask_nothing() {
+        let heard: Heard = from_value(json!({"ended": []})).unwrap();
+        assert!(heard.asks.is_empty());
+        let listed: Listed = from_value(json!({"jobs": []})).unwrap();
+        assert!(listed.asks.is_empty());
     }
 
     /// A refusal is told from an answer, whatever the answer holds.

@@ -103,6 +103,7 @@ pub fn by_name(name: &str) -> Option<&'static Tool> {
         .iter()
         .find(|t| t.name == name)
         .or_else(|| workspace_acts::named(name))
+        .or_else(|| (name == ANSWER.name).then_some(&ANSWER))
 }
 
 /// Whether an act has **migrated to the effector device** — reached only through

@@ -46,6 +46,8 @@ pub(super) mod tests {
         asked: Arc<Mutex<Vec<(String, Value)>>>,
         /// Whether it answers a waiting call at once, although nothing has ended.
         hasty: Arc<AtomicBool>,
+        /// What its programs ask.
+        asks: watch::Sender<Vec<Value>>,
     }
 
     impl Jobs {
@@ -54,6 +56,7 @@ pub(super) mod tests {
                 jobs: watch::channel(BTreeMap::new()).0,
                 asked: Arc::default(),
                 hasty: Arc::default(),
+                asks: watch::channel(Vec::new()).0,
             };
             let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
             let base = format!("http://{}", listener.local_addr().unwrap());
@@ -65,7 +68,17 @@ pub(super) mod tests {
             (world, json!({"attached": base, "workspace": true}))
         }
 
-        fn end(&self, job: &str, how: &str, lines: &[&str]) {
+        /// One of its programs asks `question`.
+        pub(in super::super) fn ask(&self, question: Value) {
+            self.asks.send_modify(|asks| asks.push(question));
+        }
+
+        /// Every question is closed.
+        pub(in super::super) fn close(&self) {
+            self.asks.send_modify(Vec::clear);
+        }
+
+        pub(in super::super) fn end(&self, job: &str, how: &str, lines: &[&str]) {
             let ended = json!({"job": job, "how": how, "after_s": 5, "lines": lines});
             self.jobs.send_modify(|jobs| {
                 jobs.insert(job.into(), Some(ended));
@@ -135,9 +148,32 @@ pub(super) mod tests {
                     names.iter().filter_map(|n| jobs.get(*n)?.clone()).collect()
                 };
                 let mut jobs = world.jobs.subscribe();
-                let _ = timeout(most, jobs.wait_for(|j| !ends(j).is_empty())).await;
+                let known = asked["asks_known"].as_array().unwrap();
+                let new = |asks: &Vec<Value>| -> Vec<Value> {
+                    let new = asks.iter().filter(|a| !known.contains(&a["ask"]));
+                    new.cloned().collect()
+                };
+                let mut asks = world.asks.subscribe();
+                let either = async {
+                    tokio::select! {
+                        _ = jobs.wait_for(|j| !ends(j).is_empty()) => {}
+                        _ = asks.wait_for(|a| !new(a).is_empty()) => {}
+                    }
+                };
+                let _ = timeout(most, either).await;
                 let ended = ends(&world.jobs.borrow());
-                json!({ "ended": ended })
+                json!({ "ended": ended, "asks": new(&world.asks.borrow()) })
+            }
+            "answer" => {
+                let open = world.asks.borrow().iter().any(|a| a["ask"] == asked["ask"]);
+                match open {
+                    true => {
+                        let is = |a: &Value| a["ask"] == asked["ask"];
+                        world.asks.send_modify(|asks| asks.retain(|a| !is(a)));
+                        json!({})
+                    }
+                    false => json!({"refused": "the question is closed"}),
+                }
             }
             "stop" => {
                 world.end(&job, "stopped", &[]);
@@ -153,7 +189,7 @@ pub(super) mod tests {
                         json!({"job": name, "command": name, "state": state})
                     })
                     .collect();
-                json!({ "jobs": jobs })
+                json!({ "jobs": jobs, "asks": *world.asks.borrow() })
             }
         })
     }
@@ -170,7 +206,7 @@ pub(super) mod tests {
         (rt, world)
     }
 
-    async fn run(rt: &Runtime, command: &str, background: bool) -> Recorded {
+    pub(in super::super) async fn run(rt: &Runtime, command: &str, background: bool) -> Recorded {
         let run = act("run", json!({"command": command, "background": background}));
         rt.perform(NPC, &run, None).await.recorded
     }
@@ -630,7 +666,7 @@ pub(super) mod tests {
     }
 
     /// Whether `tree` lets a turn write `text` and end there.
-    fn may_write(tree: StencilTree, v: &TestVocab, text: &str) -> bool {
+    pub(in super::super) fn may_write(tree: StencilTree, v: &TestVocab, text: &str) -> bool {
         let mut driver = StencilDriver::new(Arc::new(tree));
         let mut left = v.encode(text);
         left.reverse();

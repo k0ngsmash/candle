@@ -8,8 +8,9 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use super::calls::{Ended, How, Job, Started, State};
+use super::calls::{Ended, Heard, How, Job, Started, State};
 use super::pace::Pace;
+use super::questions::Questions;
 use super::refusals::Refusals;
 use super::repeats::Repeats;
 use super::rests::Rests;
@@ -62,6 +63,8 @@ pub struct Held {
     pub refusals: Refusals,
     /// The turns in a row in which it only rested.
     pub rests: Rests,
+    /// What its programs ask it.
+    pub questions: Questions,
     /// What it does over and over.
     pub repeats: Repeats,
     /// How many turns it takes.
@@ -106,6 +109,12 @@ impl Held {
                 self.ended.push(e);
             }
         }
+    }
+
+    /// Take what a waiting call came back with at `now`.
+    pub fn hear(&mut self, heard: Heard, now: Instant) {
+        self.questions.heard(heard.asks, now);
+        self.end(heard.ended, now);
     }
 
     /// The character is called for what has ended, at `now`.

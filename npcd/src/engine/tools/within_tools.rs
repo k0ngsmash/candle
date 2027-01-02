@@ -250,6 +250,9 @@ pub struct Within {
     /// The jobs of its workspace, `None` for a character whose world has none
     /// (`docs/world_workspace.md`).
     pub workspace: Option<JobNames>,
+    /// What a program asks in this turn (`docs/questions_to_the_mind.md` §3), `None` for a
+    /// turn no question is put in.
+    pub question: Option<Form>,
     /// This character's own name, as the world writes it.
     ///
     /// Needed because some live sets are about the *relationship* between this
@@ -263,6 +266,29 @@ impl Within {
     /// catalog looks like in the abstract.
     pub fn nowhere() -> Self {
         Self::default()
+    }
+
+    /// What a turn a question is put in may call: what reads and the note, or nothing
+    /// beside the answer. All else of the place is left out, so turns with one form share
+    /// a grammar wherever they are taken.
+    pub fn answering(&self, form: &Form) -> Self {
+        let allow = match form.only {
+            true => Vec::new(),
+            false => BESIDE.map(String::from).to_vec(),
+        };
+        let known = match form.only {
+            true => Vec::new(),
+            false => (self.workspace.as_ref()).map_or_else(Vec::new, |w| w.known.clone()),
+        };
+        Self {
+            allow: Some(allow),
+            workspace: Some(JobNames {
+                running: Vec::new(),
+                known,
+            }),
+            question: Some(form.clone()),
+            ..Self::default()
+        }
     }
 
     /// In the company of people, somewhere with the ordinary two ways out, and

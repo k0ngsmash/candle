@@ -5,13 +5,15 @@
 //! call to its world for each character, none while it thinks, and none when it has
 //! been moved to another member. A job that ends meanwhile is told of at the next wait.
 //!
+//! A question one of them asks ([`super::questioning`]) ends the wait as well, at once.
+//!
 //! **npcd keeps nothing of this on disk.** After a restart of either side it asks the
 //! world what there is, and waits again.
 
 use std::future::pending;
 
 use super::*;
-use crate::engine::workspace::calls::{Failed, State};
+use crate::engine::workspace::calls::{Failed, Listed, State};
 use crate::engine::workspace::held::Held;
 use crate::engine::workspace::{told, Ended, Workspace};
 
@@ -76,6 +78,10 @@ impl Runtime {
             () = self.ended(npc) => Front::Ended,
             () = tokio::time::sleep(most), if !waits => Front::Long,
         };
+        // For a question it is called away for a moment, and goes on waiting after its answer.
+        if let Some(line) = self.called_by_question(npc) {
+            return Some(line);
+        }
         let ended = self.workspaces.with(npc, |held| held.front_ended());
         let front = match ended {
             true => None,
@@ -104,7 +110,7 @@ impl Runtime {
     }
 
     /// Stop `job`, which did nothing but wait.
-    async fn give_up(&self, npc: u64, job: &str) {
+    pub(super) async fn give_up(&self, npc: u64, job: &str) {
         if let Some(ws) = self.workspace_of(npc).await {
             // Refused, it has ended by itself.
             if let Err(Failed::Away(e)) = ws.stop(job).await {
@@ -158,9 +164,21 @@ impl Runtime {
                 tokio::time::sleep(A_CALL).await;
                 continue;
             };
-            let (called, tell_at, known, running) = self.workspaces.with(npc, |held| {
-                (held.called, held.tell_at, held.known, held.running())
-            });
+            let (asked, called, tell_at, known, running, asks) =
+                self.workspaces.with(npc, |held| {
+                    (
+                        held.questions.call(Instant::now()),
+                        held.called,
+                        held.tell_at,
+                        held.known,
+                        held.running(),
+                        held.questions.known(),
+                    )
+                });
+            // A question is not gathered with others: it has little time.
+            if asked {
+                return;
+            }
             if called {
                 return pending().await;
             }
@@ -168,10 +186,9 @@ impl Runtime {
                 tokio::time::sleep_until(at.into()).await;
                 // Those that ended meanwhile are told with them.
                 if let (false, Ok(more)) =
-                    (running.is_empty(), ws.wait(&running, Duration::ZERO).await)
+                    (running.is_empty(), ws.wait(&running, &asks, Duration::ZERO).await)
                 {
-                    self.workspaces
-                        .with(npc, |held| held.end(more, Instant::now()));
+                    self.workspaces.with(npc, |held| held.hear(more, Instant::now()));
                 }
                 self.workspaces.with(npc, |held| held.call(Instant::now()));
                 return;
@@ -182,11 +199,12 @@ impl Runtime {
                 (true, true) => return pending().await,
                 (true, false) => {
                     let asked = Instant::now();
-                    match ws.wait(&running, A_CALL).await {
-                        Ok(ended) => {
-                            let none = !ended.iter().any(|e| running.contains(&e.job));
+                    match ws.wait(&running, &asks, A_CALL).await {
+                        Ok(heard) => {
+                            let none = !heard.ended.iter().any(|e| running.contains(&e.job))
+                                && !heard.asks.iter().any(|q| !asks.contains(&q.ask));
                             self.workspaces
-                                .with(npc, |held| held.end(ended, Instant::now()));
+                                .with(npc, |held| held.hear(heard, Instant::now()));
                             if none {
                                 tokio::time::sleep_until((asked + BETWEEN).into()).await;
                             }
@@ -211,7 +229,9 @@ impl Runtime {
     /// Have the world's list of `npc`'s jobs. One that npcd held for running and that
     /// runs no more has ended.
     async fn ask_what_runs(&self, npc: u64, ws: &Workspace) -> Result<(), Failed> {
-        let jobs = ws.list().await?;
+        let Listed { jobs, asks } = ws.list().await?;
+        self.workspaces
+            .with(npc, |held| held.questions.listed(asks, Instant::now()));
         let over: Vec<String> = self.workspaces.with(npc, |held| {
             let runs = |name: &String| jobs.iter().any(|j| j.job == *name && j.runs());
             held.running().into_iter().filter(|n| !runs(n)).collect()
@@ -223,7 +243,13 @@ impl Runtime {
             .collect();
         let mut ended: Vec<Ended> = match listed.is_empty() {
             true => Vec::new(),
-            false => ws.wait(&listed, Duration::ZERO).await?,
+            false => {
+                let asks = self.workspaces.with(npc, |held| held.questions.known());
+                let heard = ws.wait(&listed, &asks, Duration::ZERO).await?;
+                self.workspaces
+                    .with(npc, |held| held.questions.heard(heard.asks, Instant::now()));
+                heard.ended
+            }
         };
         // One the world does not know of any more: it began anew, and its jobs with it.
         for job in over {

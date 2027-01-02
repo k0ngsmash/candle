@@ -25,6 +25,7 @@
 //! - `own_journal`: what a character of a workspace looks up in its own journal.
 //! - `perceiving`: what a body can see and do from where it stands.
 //! - `persona`: resolving a character's authored state into its persona.
+//! - `questioning`: what a program asks a character's mind, and its answer.
 //! - `records`: the feed line and the verdict each act leaves.
 //! - `reflecting`: reflections and the dreams they may grow into.
 //! - `resting`: the rest begun for a character of a workspace that is done.
@@ -459,6 +460,7 @@ use moments::Rest;
 mod own_journal;
 mod perceiving;
 mod persona;
+mod questioning;
 mod records;
 mod reflecting;
 mod resting;
@@ -481,6 +483,7 @@ mod tests_standing;
 #[cfg(test)]
 mod tests_support;
 #[cfg(test)]
+mod tests_questioning;
 mod tests_working;
 #[cfg(test)]
 mod tests_world_missions;

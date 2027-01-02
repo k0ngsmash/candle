@@ -14,6 +14,7 @@
 
 use super::*;
 use crate::engine::marks::unmarked;
+use crate::engine::workspace::answer_act::CALLS;
 use crate::engine::workspace::note_act::{JOURNAL_NOTE, NOTE_AFTER};
 use candle_conversation::stencil::FirstCall;
 
@@ -201,7 +202,12 @@ pub(super) fn think_prelude(
 /// `Within` under the same mode, so the grammar and the reader cannot disagree
 /// about where a function block's value ends.
 pub(in super::super) fn act_specs(catalog: Catalog, within: &tools::Within) -> Vec<ToolSpec> {
-    tools::specs_within(catalog.mode, within)
+    let Some(form) = &within.question else {
+        return tools::specs_within(catalog.mode, within);
+    };
+    let mut specs = tools::specs_within(catalog.mode, &within.answering(form));
+    specs.push(form.spec());
+    specs
 }
 
 /// A grammar for a turn made of calls to `specs`, at most `max_calls` of them.
@@ -594,7 +600,20 @@ impl Minds {
         if !self.grammar_ok {
             return None;
         }
-        let key = (thinking, catalog, within.clone());
+        // A question's turn is held to what answers it, wherever it is taken.
+        let key = match &within.question {
+            Some(form) => {
+                let calls = if form.only { 1 } else { CALLS };
+                (
+                    thinking,
+                    Catalog { calls, ..catalog },
+                    within.answering(form),
+                )
+            }
+            None => (thinking, catalog, within.clone()),
+        };
+        let (_, catalog, within) = &key;
+        let catalog = *catalog;
         if let Some(grammar) = self.acts.get(&key) {
             return Some(grammar);
         }
