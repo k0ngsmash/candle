@@ -1458,7 +1458,9 @@ services:
         let answer = switch("server.exe".into(), Vec::new(), &slot, Hand::Trial, false);
         assert_eq!(answer.status, 409);
         assert!(
-            answer.body.contains("the copy before the switch was not made"),
+            answer
+                .body
+                .contains("the copy before the switch was not made"),
             "{}",
             answer.body
         );

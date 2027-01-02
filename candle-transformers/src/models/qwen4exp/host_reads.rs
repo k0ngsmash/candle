@@ -92,10 +92,8 @@ impl HostReads {
                     // SAFETY: `src` is the base of a live dense buffer of at least
                     // `bytes` bytes (`add`), held by `self` past the wait below, and the
                     // destination is pinned memory nothing else touches until then.
-                    unsafe {
-                        memcpy_dtoh_async(&mut buf[at..at + bytes], src, stream.cu_stream())
-                    }
-                    .w()?;
+                    unsafe { memcpy_dtoh_async(&mut buf[at..at + bytes], src, stream.cu_stream()) }
+                        .w()?;
                     at += bytes;
                 }
                 Ok(())
@@ -212,11 +210,7 @@ mod tests {
             want.extend(t.narrow(0, 0, wide - 7)?.to_vec1::<u8>()?);
         }
         reads.add(&rows, 12)?;
-        want.extend(
-            rows.to_vec1::<f32>()?
-                .iter()
-                .flat_map(|v| v.to_le_bytes()),
-        );
+        want.extend(rows.to_vec1::<f32>()?.iter().flat_map(|v| v.to_le_bytes()));
         assert!(reads.land()? == want);
         Ok(())
     }

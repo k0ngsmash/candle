@@ -489,17 +489,27 @@ pub(super) mod tests {
             held.words = Arc::new(WakeWords::of(Some(&file["thinking"])).unwrap());
         });
         let ws = rt.workspace_of(NPC).await.unwrap();
-        rt.run_program(NPC, &ws, "tell Ann come", false).await.unwrap();
+        rt.run_program(NPC, &ws, "tell Ann come", false)
+            .await
+            .unwrap();
         world.end("tell", "done", &["written to Ann: \"come\""]);
         let owed = Owed {
             answers: vec![String::new()],
             slot: 0,
             row: "run — tell Ann come".into(),
         };
-        let front = Front { owed, rest: None, calls: None, news: false };
+        let front = Front {
+            owed,
+            rest: None,
+            calls: None,
+            news: false,
+        };
         rt.scheduler.think_again(NPC);
         let acts = |_: &_, _: &_| vec!["run — tell Ann come".into()];
-        assert!(rt.scheduler.tick(NPC, 0, 0, |_, _| acts(&(), &())).is_some());
+        assert!(rt
+            .scheduler
+            .tick(NPC, 0, 0, |_, _| acts(&(), &()))
+            .is_some());
         let ends = async {
             while world.asked("start").len() < 2 {
                 sleep(Duration::from_millis(5)).await;
@@ -513,7 +523,10 @@ pub(super) mod tests {
             .scheduler
             .window_of(NPC, |w| w.turns().last().unwrap().text.clone())
             .unwrap();
-        assert!(told.contains("written to Ann") && told.contains("That was all you did"), "{told}");
+        assert!(
+            told.contains("written to Ann") && told.contains("That was all you did"),
+            "{told}"
+        );
         assert!(told.ends_with("Ann comes"), "{told}");
     }
 
@@ -738,7 +751,10 @@ pub(super) mod tests {
                 assert!(named.remove(of_its_journal), "no {of_its_journal}");
             }
             for does in ["add", "step", "change", "done", "cancel"] {
-                assert!(named.remove(&format!("mission_{does}")), "no mission_{does}");
+                assert!(
+                    named.remove(&format!("mission_{does}")),
+                    "no mission_{does}"
+                );
             }
             for file in files {
                 assert!(named.remove(&format!("file_{file}")), "no file_{file}");

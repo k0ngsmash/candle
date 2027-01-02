@@ -82,7 +82,10 @@ fn of(files: &[(&str, &[u8])]) -> Declared {
     Declared {
         service: "game".into(),
         commit: COMMIT.into(),
-        files: files.iter().map(|(path, bytes)| file(path, bytes)).collect(),
+        files: files
+            .iter()
+            .map(|(path, bytes)| file(path, bytes))
+            .collect(),
         plan: false,
     }
 }
@@ -142,7 +145,10 @@ fn a_set_is_whole_or_not_there() {
         ..declared.clone()
     };
     let all = lacks(
-        &[("client.exe", b"client", 0), ("packed/new.folder", b"new", 0)],
+        &[
+            ("client.exe", b"client", 0),
+            ("packed/new.folder", b"new", 0),
+        ],
         &[],
     );
     assert_eq!(told(&cfg, &plan), all);

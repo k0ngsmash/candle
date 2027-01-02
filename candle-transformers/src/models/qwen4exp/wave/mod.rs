@@ -25,6 +25,8 @@ use std::time::Instant;
 use candle::engine_events::note;
 use candle::quantized::cuda::{to_dynamic, DynamicActs, MOE_PREDICT_VOTES_MAX_TOKENS};
 use candle::{DType, Device, LiveTensor, Result, Tensor};
+
+use crate::models::batched_inference::SpanPages;
 use candle_kernels::simple::qsa_topk::MAX_KEEP;
 use candle_nn::kv_cache::{
     arena_regions, begin_forward, begin_wave, end_wave_transient, ffn_work_dtype,

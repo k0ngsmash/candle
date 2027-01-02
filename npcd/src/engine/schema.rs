@@ -548,8 +548,7 @@ mod tests {
     #[test]
     fn the_bundled_minds_corrupt_turn_policies_are_its_own() {
         let mind = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let projection =
-            build(&MindFiles::folder(mind), "world").expect("the bundled mind parses");
+        let projection = build(&MindFiles::folder(mind), "world").expect("the bundled mind parses");
         let policies = corrupt_turn_policies(&projection.builder);
         let by_name: HashMap<&str, CorruptTurnPolicy> = projection
             .builder
@@ -749,8 +748,8 @@ mod tests {
         if !mind.join("projection.yaml").is_file() {
             return; // no bundled schema in this checkout
         }
-        let p = build(&MindFiles::folder(mind), "battle-cities")
-            .expect("the bundled schema parses");
+        let p =
+            build(&MindFiles::folder(mind), "battle-cities").expect("the bundled schema parses");
         assert!(
             !p.builder.schema().layers.is_empty(),
             "a schema with no layers cannot gather, which is the whole point"
@@ -771,8 +770,8 @@ mod tests {
         if !mind.join("projection.yaml").is_file() {
             return; // no bundled schema in this checkout
         }
-        let p = build(&MindFiles::folder(mind), "battle-cities")
-            .expect("the bundled schema parses");
+        let p =
+            build(&MindFiles::folder(mind), "battle-cities").expect("the bundled schema parses");
         let b = &p.builder;
         assert_eq!(
             document_target(b, "world"),

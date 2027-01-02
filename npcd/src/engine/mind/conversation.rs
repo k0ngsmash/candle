@@ -125,7 +125,9 @@ impl Minds {
         // nothing. Under any prompt but its own it has neither its guides nor its
         // view nor its journal, and acts on in a world it makes up.
         let under = self.projected().ok_or_else(|| {
-            anyhow::anyhow!("npc {npc_id}: no mind has arrived, so there is no prompt to think under")
+            anyhow::anyhow!(
+                "npc {npc_id}: no mind has arrived, so there is no prompt to think under"
+            )
         })?;
         let system = under.prompt.clone();
         let frame = under.frame_of(persona);

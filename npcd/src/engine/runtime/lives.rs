@@ -96,12 +96,12 @@ pub(super) async fn run_life(
         // character's history is written in its own voice, not in tool syntax.
         // Under the mind's projection: a life is lived against the world.
         let mut conv = engine.new_conversation_with_projection(
-        &proj.prelude,
-        proj.builder.clone(),
-        proj.layer,
-        proj.group,
-        cfg.clone(),
-    )?;
+            &proj.prelude,
+            proj.builder.clone(),
+            proj.layer,
+            proj.group,
+            cfg.clone(),
+        )?;
         let address = life::address(ep);
         let handle = conv.submit_prefilled_turn(
             &address,

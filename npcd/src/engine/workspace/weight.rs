@@ -51,8 +51,11 @@ impl WakeWords {
             return false;
         };
         let is_told = |l: &str| l.starts_with(char::is_whitespace);
-        let others = lines.take_while(|l| !l.starts_with(GOES_ON));
-        head.contains(ENDED) && is_told(said) && holds(said, &self.spoke) && others.fold(true, |all, l| all && is_told(l))
+        let mut others = lines.take_while(|l| !l.starts_with(GOES_ON));
+        head.contains(ENDED)
+            && is_told(said)
+            && holds(said, &self.spoke)
+            && others.all(is_told)
     }
 }
 

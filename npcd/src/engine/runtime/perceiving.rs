@@ -46,9 +46,7 @@ impl Runtime {
         // What is left beside them is of its own self.
         let allow: Option<Vec<String>> = workspace.as_ref().map(|_| {
             let own = WORKSPACE_ACTS.iter().map(|t| t.name);
-            own.chain([tools::REFLECT.name])
-                .map(String::from)
-                .collect()
+            own.chain([tools::REFLECT.name]).map(String::from).collect()
         });
         let Some((hosted, body)) = self.body_of(npc_id) else {
             return tools::Within {

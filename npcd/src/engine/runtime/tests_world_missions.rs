@@ -82,7 +82,11 @@ mod tests {
         // Which one is meant may be said of each that changes one, in words of its own.
         for spec in of_missions.clone().filter(|s| s.name != "mission_add") {
             let which = spec.params.iter().find(|p| p.name == "mission").unwrap();
-            assert!(!which.required && which.enum_values.is_none(), "{}", spec.name);
+            assert!(
+                !which.required && which.enum_values.is_none(),
+                "{}",
+                spec.name
+            );
         }
         let offered: Vec<&str> = of_missions.map(|s| s.name.as_str()).collect();
         assert_eq!(

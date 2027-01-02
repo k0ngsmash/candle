@@ -134,12 +134,7 @@ pub async fn lodge(
 /// the character can reach and the people in its world that the brief names become
 /// its steps, in the order the brief names them, and the way back to the table the
 /// last.
-fn lodged_steps(
-    hosted: &Hosted,
-    character: &str,
-    prompt: &str,
-    given: &[String],
-) -> Vec<Todo> {
+fn lodged_steps(hosted: &Hosted, character: &str, prompt: &str, given: &[String]) -> Vec<Todo> {
     let mut todo: Vec<Todo> = given
         .iter()
         .filter(|step| !step.trim().is_empty())

@@ -16,8 +16,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{bail, Context};
-use cluster_dial::{tls_connector, Dial, Target};
 use cluster::gateway::KEEP;
+use cluster_dial::{tls_connector, Dial, Target};
 use tokio::runtime::Builder;
 use tokio::time::sleep;
 
@@ -110,7 +110,10 @@ pub async fn send(
             Ok(Told::Lacks { files, dropped }) => {
                 if !dropped.is_empty() {
                     wrong += 1;
-                    eprintln!("keep send: arrived with other bytes: {}", dropped.join(", "));
+                    eprintln!(
+                        "keep send: arrived with other bytes: {}",
+                        dropped.join(", ")
+                    );
                     if wrong >= WRONG_MAX {
                         bail!(
                             "{} arrived with other bytes than it was read with {wrong} times: \

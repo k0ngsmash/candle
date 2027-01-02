@@ -226,7 +226,8 @@ impl Link {
         }
         let why = match serde_json::from_slice::<Refused>(&body) {
             Ok(refused) => {
-                let final_word = refused.error == "refused" && !piece && (400..500).contains(&status);
+                let final_word =
+                    refused.error == "refused" && !piece && (400..500).contains(&status);
                 if final_word || status == 507 {
                     return Err(Failed::Refused(refused.detail));
                 }
@@ -247,9 +248,8 @@ impl Link {
             .member
             .open_group(KEEP)
             .ok_or_else(|| broken("the connection to the cluster broke"))?;
-        let (mut sender, connection) = http1::handshake(TokioIo::new(conn))
-            .await
-            .map_err(broken)?;
+        let (mut sender, connection) =
+            http1::handshake(TokioIo::new(conn)).await.map_err(broken)?;
         tokio::spawn(async move {
             let _ = connection.await;
         });

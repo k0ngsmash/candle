@@ -464,9 +464,11 @@ layers:
                 .push(dialogue_prefill(prompt, vec![1; pass]));
             let section = SequenceId(sched.session.create_sequence().expect("create"));
             sched.active_section_ingests.clear();
-            sched
-                .active_section_ingests
-                .push(active_section(section, DecodePriority::High, 2 * pass));
+            sched.active_section_ingests.push(active_section(
+                section,
+                DecodePriority::High,
+                2 * pass,
+            ));
         }
     }
 

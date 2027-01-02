@@ -77,11 +77,7 @@ fn broken(what: &Path, e: &io::Error) -> Refusal {
 
 /// The answer to `declared` for the service whose companions are `cfg`,
 /// reading files until `until`.
-pub fn declare(
-    cfg: &CompanionsCfg,
-    declared: &Declared,
-    until: Instant,
-) -> Result<Told, Refusal> {
+pub fn declare(cfg: &CompanionsCfg, declared: &Declared, until: Instant) -> Result<Told, Refusal> {
     let files = placed(cfg, declared)?;
     let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let set = set_of(&cfg.sets, &declared.commit).map_err(|why| Refusal::new(409, why))?;
@@ -204,7 +200,7 @@ fn stand_of(
     set: Option<&Path>,
     part: &Path,
     until: Instant,
-)-> Result<Option<Stand>, Refusal> {
+) -> Result<Option<Stand>, Refusal> {
     let SetFile { path, size, sha256 } = &file.file;
     // Whether the file at `at` has the declared bytes, and its stamp; `None`
     // within when the time has passed.
@@ -297,9 +293,9 @@ fn expect(
 ) -> Result<(), Refusal> {
     let pieces = part.join("pieces");
     fs::create_dir_all(&pieces).map_err(|e| broken(&pieces, &e))?;
-    let coming: u64 = lacking
-        .iter()
-        .fold(0, |sum, f| sum.saturating_add(f.size.saturating_sub(f.held)));
+    let coming: u64 = lacking.iter().fold(0, |sum, f| {
+        sum.saturating_add(f.size.saturating_sub(f.held))
+    });
     if let Some((free, _)) = volume_of(&cfg.sets) {
         if !has_room(free, coming) {
             return Err(Refusal::new(

@@ -142,11 +142,7 @@ fn open(cfg: &CompanionsCfg, ask: &Ask) -> Result<Open, Refusal> {
 ///
 /// It runs as a task of its own: a connection that breaks drops the request
 /// and not this, so what had arrived is written before the piece is let go.
-pub async fn receive(
-    cfg: CompanionsCfg,
-    ask: Ask,
-    req: Request<Incoming>,
-) -> Result<u64, Refusal> {
+pub async fn receive(cfg: CompanionsCfg, ask: Ask, req: Request<Incoming>) -> Result<u64, Refusal> {
     let run = tokio::spawn(async move {
         let open = spawn_blocking(move || open(&cfg, &ask))
             .await

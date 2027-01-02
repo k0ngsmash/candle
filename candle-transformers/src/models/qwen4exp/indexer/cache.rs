@@ -229,11 +229,7 @@ impl IndexCache {
         }
         let cells = self.n_open;
         self.keys.ensure(self.n_blocks + 1)?;
-        let to = key_addr(
-            &self.keys.page_ptrs()?,
-            self.n_blocks,
-            self.keys.head_dim(),
-        );
+        let to = key_addr(&self.keys.page_ptrs()?, self.n_blocks, self.keys.head_dim());
         self.pool_open_block(w, rms_eps, to)?;
         self.n_blocks += 1;
         self.n_open = 0;

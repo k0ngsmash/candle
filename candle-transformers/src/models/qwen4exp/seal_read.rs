@@ -98,7 +98,8 @@ impl KeysRead {
             }
             let scales = scale_plane_offset(d);
             let (from, to) = (c.rows.start * nb * 2, c.rows.end * nb * 2);
-            out.scales.extend(scales_of(&page[scales + from..scales + to]));
+            out.scales
+                .extend(scales_of(&page[scales + from..scales + to]));
         }
         out
     }

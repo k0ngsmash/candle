@@ -104,9 +104,10 @@ pub fn moved(was: &LookOn, now: &LookOn) -> bool {
 /// whole.
 pub fn wanted(show: &LightShow, now: &LookOn, stage: Stage, at: f64) -> bool {
     stage != Stage::Look
-        || show.look.as_ref().is_none_or(|was| {
-            moved(was, now) || was.until != now.until || was.name != now.name
-        })
+        || show
+            .look
+            .as_ref()
+            .is_none_or(|was| moved(was, now) || was.until != now.until || was.name != now.name)
         || show.playing.as_ref().is_some_and(|p| p.timeline.ridden(at))
 }
 
@@ -769,7 +770,9 @@ mod tests {
             let was = show.look.clone();
             let end = aim(&ramp, was.as_ref(), now, 0.0);
             let whole = now >= ramp.at;
-            let level = ramp.target(Target::OFF, Target::new(2700.0, 0.6), end).level;
+            let level = ramp
+                .target(Target::OFF, Target::new(2700.0, 0.6), end)
+                .level;
             let mut next = look(if whole { "evening" } else { "coming" }, None, level);
             next.until = (!whole).then_some(end as u64);
             let t = &mut show.playing_mut().timeline;
@@ -817,7 +820,11 @@ mod tests {
         keep(&mut s, 700.0, 1_800_000.0);
         assert_eq!(shown(&s, 1_800_000.0), (2700.0, 35.0), "halfway");
         keep(&mut s, 1_800_700.0, 3_600_000.0);
-        assert_eq!(shown(&s, 3_600_000.0), (2700.0, 60.0), "whole at the firing");
+        assert_eq!(
+            shown(&s, 3_600_000.0),
+            (2700.0, 60.0),
+            "whole at the firing"
+        );
     }
 
     /// **A restart in the middle goes on from where the room should be**: no

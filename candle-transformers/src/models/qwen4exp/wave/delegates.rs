@@ -513,7 +513,7 @@ impl ManagedBatchedModel for Qwen4ExpBatched {
     fn seal_positional_tail_spans(
         &self,
         spans: &[(usize, usize)],
-    ) -> Result<Vec<Result<Vec<(usize, Vec<u8>)>>>> {
+    ) -> Result<Vec<Result<SpanPages>>> {
         Qwen4ExpBatched::seal_positional_tail_spans(self, spans)
     }
 
@@ -521,7 +521,7 @@ impl ManagedBatchedModel for Qwen4ExpBatched {
         &self,
         seq: usize,
         tokens: usize,
-    ) -> Result<Vec<(usize, Vec<u8>)>> {
+    ) -> Result<SpanPages> {
         Qwen4ExpBatched::seal_positional_tail_span(self, seq, tokens)
     }
 

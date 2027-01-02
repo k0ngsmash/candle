@@ -446,11 +446,9 @@ impl Clock<'_> {
         now: f64,
         knows: impl Fn(&str) -> bool,
     ) -> Option<Fire<'a>> {
-        self.fires(entries, now, -7, 0)
-            .into_iter()
-            .rfind(
-                |f| f.at <= now && matches!(&f.entry.does, Does::Look { look, .. } if knows(look)),
-            )
+        self.fires(entries, now, -7, 0).into_iter().rfind(|f| {
+            f.at <= now && matches!(&f.entry.does, Does::Look { look, .. } if knows(look))
+        })
     }
 
     /// The look coming in at `now`, of the looks `looks` can show: the next
@@ -673,7 +671,8 @@ pub mod tests {
             ])
         );
         assert_eq!(serde_json::from_value::<Vec<Entry>>(json).unwrap(), seed());
-        let none_said = json!({"id": "night", "at": "night", "days": "every", "does": "look", "look": "night"});
+        let none_said =
+            json!({"id": "night", "at": "night", "days": "every", "does": "look", "look": "night"});
         assert_eq!(
             serde_json::from_value::<Entry>(none_said).unwrap(),
             seed()[2]

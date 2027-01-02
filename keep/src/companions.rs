@@ -226,8 +226,14 @@ mod tests {
             names,
             [
                 (set.join("client.exe"), dir.join("stable/client.exe")),
-                (set.join("packed/a.folder"), dir.join("live/packed/a.folder")),
-                (set.join("packed/b.folder"), dir.join("live/packed/b.folder")),
+                (
+                    set.join("packed/a.folder"),
+                    dir.join("live/packed/a.folder")
+                ),
+                (
+                    set.join("packed/b.folder"),
+                    dir.join("live/packed/b.folder")
+                ),
             ]
         );
         let _ = fs::remove_dir_all(&dir);

@@ -87,11 +87,7 @@ impl Qwen4ExpBatched {
         let landed = reads.land()?;
         Ok(named
             .into_iter()
-            .map(|layers| {
-                layers?
-                    .map(|layers| record(&layers, &landed))
-                    .transpose()
-            })
+            .map(|layers| layers?.map(|layers| record(&layers, &landed)).transpose())
             .collect())
     }
 
@@ -221,7 +217,7 @@ impl Qwen4ExpBatched {
         &self,
         seq: usize,
         tokens: usize,
-    ) -> Result<Vec<(usize, Vec<u8>)>> {
+    ) -> Result<SpanPages> {
         only(self.seal_positional_tail_spans(&[(seq, tokens)])?)
     }
 
@@ -251,7 +247,7 @@ impl Qwen4ExpBatched {
     pub fn seal_positional_tail_spans(
         &self,
         spans: &[(usize, usize)],
-    ) -> Result<Vec<Result<Vec<(usize, Vec<u8>)>>>> {
+    ) -> Result<Vec<Result<SpanPages>>> {
         let map = self
             .index
             .read()

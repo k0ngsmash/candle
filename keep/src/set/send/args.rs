@@ -98,9 +98,7 @@ impl SendArgs {
                 })?;
                 (join.url, Some(join.name), join.group_key)
             }
-            (None, Some(url), Some(key)) => {
-                (url.clone(), self.cluster_name.clone(), key.clone())
-            }
+            (None, Some(url), Some(key)) => (url.clone(), self.cluster_name.clone(), key.clone()),
             _ => bail!("name the cluster: --config, or --cluster with --group-key"),
         };
         let key = GroupKey::load(&key).map_err(|e| anyhow::anyhow!("group key: {e}"))?;

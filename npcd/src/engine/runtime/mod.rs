@@ -477,13 +477,13 @@ mod tests_hosting;
 #[cfg(test)]
 mod tests_mission;
 #[cfg(test)]
-mod tests_world_missions;
-#[cfg(test)]
 mod tests_standing;
 #[cfg(test)]
 mod tests_support;
 #[cfg(test)]
 mod tests_working;
+#[cfg(test)]
+mod tests_world_missions;
 mod trial;
 mod turn;
 mod viewing;

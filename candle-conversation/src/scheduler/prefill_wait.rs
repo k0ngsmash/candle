@@ -174,7 +174,7 @@ impl PrefillWaits {
     /// The one of `turns` whose offset has stood longest, and how long, once that is
     /// [`NAMED_EVERY`]; `None` within as long of the last answer. Of the turns
     /// [`Self::stalled`] was last given.
-    pub(super) fn to_name(
+    pub(super) fn take_longest_stalled(
         &mut self,
         now: Instant,
         turns: impl IntoIterator<Item = usize>,
@@ -352,7 +352,7 @@ impl super::Scheduler {
             .filter(|p| p.can_advance() && !in_cohort.contains(&p.work.sequence_id.0))
             .map(|p| p.work.sequence_id.0)
             .collect();
-        let Some((turn, waited)) = self.prefill_waits.to_name(now, waiting) else {
+        let Some((turn, waited)) = self.prefill_waits.take_longest_stalled(now, waiting) else {
             return;
         };
         let Some(p) = self
@@ -526,14 +526,22 @@ mod tests {
         w.stalled(at(0), &[turn(7, 0, 100)]);
         let q = [turn(7, 0, 100), turn(8, 2, 100)];
         w.stalled(at(1_000), &q);
-        assert_eq!(w.to_name(at(4_900), [7, 8]), None, "under five seconds");
         assert_eq!(
-            w.to_name(at(5_000), [8, 7]),
+            w.take_longest_stalled(at(4_900), [7, 8]),
+            None,
+            "under five seconds"
+        );
+        assert_eq!(
+            w.take_longest_stalled(at(5_000), [8, 7]),
             Some((7, Duration::from_secs(5)))
         );
-        assert_eq!(w.to_name(at(9_900), [7, 8]), None, "named within five");
         assert_eq!(
-            w.to_name(at(10_000), [8]),
+            w.take_longest_stalled(at(9_900), [7, 8]),
+            None,
+            "named within five"
+        );
+        assert_eq!(
+            w.take_longest_stalled(at(10_000), [8]),
             Some((8, Duration::from_secs(9))),
             "7 rides the creep now"
         );

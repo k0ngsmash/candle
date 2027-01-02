@@ -13,6 +13,10 @@
 use super::*;
 use std::ops::Range;
 
+/// The sealed per-position state of one span, page by page: how many tokens each page covers, and
+/// its bytes, which only the model that wrote them can read.
+pub type SpanPages = Vec<(usize, Vec<u8>)>;
+
 /// **You don't need to implement this trait manually.** Any type that implements
 /// [`BatchedModel`] automatically gets a `ManagedBatchedModel` implementation
 /// via the blanket impl.
@@ -1060,7 +1064,7 @@ pub trait ManagedBatchedModel {
         &self,
         _seq: usize,
         _tokens: usize,
-    ) -> Result<Vec<(usize, Vec<u8>)>> {
+    ) -> Result<SpanPages> {
         Ok(Vec::new())
     }
 
@@ -1069,7 +1073,7 @@ pub trait ManagedBatchedModel {
     fn seal_positional_tail_spans(
         &self,
         spans: &[(usize, usize)],
-    ) -> Result<Vec<Result<Vec<(usize, Vec<u8>)>>>> {
+    ) -> Result<Vec<Result<SpanPages>>> {
         Ok(spans
             .iter()
             .map(|&(seq, tokens)| self.seal_positional_tail_span(seq, tokens))

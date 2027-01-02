@@ -128,7 +128,9 @@ impl Runtime {
         let calls = front.calls.as_deref();
         let looped = calls.is_some_and(|calls| self.loops(npc, calls, &line, front.news));
         // Each word said would bring a turn at once, and with nothing new in it the next word.
-        let spoke = self.workspaces.with(npc, |held| held.words.only_spoke(&line));
+        let spoke = self
+            .workspaces
+            .with(npc, |held| held.words.only_spoke(&line));
         let why = match (looped, spoke) {
             (true, _) => Some(Why::Looped),
             (false, true) => Some(Why::Spoke),

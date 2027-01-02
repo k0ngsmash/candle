@@ -1110,7 +1110,11 @@ mod tests {
         assert!(whole.clipped);
         let mut meeting = census_subset(&load_of(&pool), 3).expect("bounded");
         meeting.sort_unstable();
-        assert_eq!(meeting, vec![10, 14, 15], "the three full arenas stay unread");
+        assert_eq!(
+            meeting,
+            vec![10, 14, 15],
+            "the three full arenas stay unread"
+        );
         assert_eq!(census_subset(&load_of(&pool), 0), None, "unbounded");
     }
 

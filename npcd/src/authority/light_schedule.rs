@@ -50,11 +50,7 @@ pub(super) fn listing(ctx: &Ctx, clock: &Clock, now: f64) -> String {
             .iter()
             .find(|f| f.entry.id == e.id)
             .map_or("not today".to_string(), |f| match f.begins() < f.at {
-                true => format!(
-                    "today {} to {}",
-                    place.clock(f.begins()),
-                    place.clock(f.at)
-                ),
+                true => format!("today {} to {}", place.clock(f.begins()), place.clock(f.at)),
                 false => format!("today {}", place.clock(f.at)),
             });
         lines.push(format!("- {} ({when})", e.line()));

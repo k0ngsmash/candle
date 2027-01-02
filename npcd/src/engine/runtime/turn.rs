@@ -296,14 +296,7 @@ pub(super) async fn character_loop(rt: Arc<Runtime>, id: u64) {
             }
             let done = {
                 match minds
-                    .think(
-                        id,
-                        &persona,
-                        &start.events,
-                        &within,
-                        seen.as_ref(),
-                        wake,
-                    )
+                    .think(id, &persona, &start.events, &within, seen.as_ref(), wake)
                     .await
                 {
                     Ok(t) => {
