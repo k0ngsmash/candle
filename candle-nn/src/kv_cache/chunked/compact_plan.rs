@@ -1120,7 +1120,7 @@ mod tests {
 
     /// **Exhaustive: the bounded census changes no plan.** Every occupancy of four
     /// 3-slot arenas at every bound, alone and with an empty arena provisioned below
-    /// them after the census, plans move for move as the whole pool does.
+    /// or among them after the census, plans move for move as the whole pool does.
     #[test]
     fn every_bounded_census_plans_as_the_whole_pool() {
         const CAP: u32 = 3;
@@ -1130,7 +1130,7 @@ mod tests {
                     let slots: Vec<u32> = (0..CAP)
                         .filter(|s| mask & (1 << (s + a * CAP)) != 0)
                         .collect();
-                    arena(a as usize, a as usize + 1, CAP as usize, &slots)
+                    arena(a as usize, a as usize * 2 + 1, CAP as usize, &slots)
                 })
                 .collect();
             for max_moves in 1..=(CAP as usize * 4) {
@@ -1150,16 +1150,41 @@ mod tests {
                     plan_pool(&whole, gpu(), max_moves),
                     "mask {mask:#b} at {max_moves}"
                 );
-                let fresh = arena(9, 0, CAP as usize, &[]);
-                read.push(fresh.clone());
-                whole.push(fresh);
-                assert_eq!(
-                    plan_pool(&read, gpu(), max_moves),
-                    plan_pool(&whole, gpu(), max_moves),
-                    "mask {mask:#b} at {max_moves}, with a fresh arena below"
-                );
+                // A provisioned arena takes the lowest hole, which another pool's arena
+                // may leave anywhere among this one's.
+                for rank in [0, 2, 4, 6] {
+                    let fresh = arena(9, rank, CAP as usize, &[]);
+                    read.push(fresh.clone());
+                    whole.push(fresh);
+                    assert_eq!(
+                        plan_pool(&read, gpu(), max_moves),
+                        plan_pool(&whole, gpu(), max_moves),
+                        "mask {mask:#b} at {max_moves}, with a fresh arena at {rank}"
+                    );
+                    read.pop();
+                    whole.pop();
+                }
             }
         }
+    }
+
+    /// **One arena is censused at every bound, and moves only into an arena made for it
+    /// below.** Nine records in one arena at rank 4, as a model's first few blocks leave
+    /// them: alone they have nowhere lower to go, whatever the census. Given an empty
+    /// arena at rank 0, all nine move.
+    #[test]
+    fn a_pool_of_one_arena_moves_only_into_a_fresh_one_below() {
+        let nine: Vec<u32> = (0..9).collect();
+        let pool = vec![arena(7, 4, 32, &nine)];
+        for max_moves in [1, 8, 9, 10, 32, 32_768] {
+            assert_eq!(census_subset(&load_of(&pool), max_moves), Some(vec![7]));
+            assert_eq!(plan_pool(&pool, gpu(), max_moves), None);
+        }
+        let mut with_fresh = pool;
+        with_fresh.push(arena(8, 0, 32, &[]));
+        let plan = plan_pool(&with_fresh, gpu(), 32).expect("a lower arena");
+        assert_eq!(plan.moves.len(), 9);
+        assert!(plan.moves.iter().all(|m| m.from.0 == 7 && m.to.0 == 8));
     }
 
     /// A run of occupied slots ends at the first gap, wherever in the list it is.

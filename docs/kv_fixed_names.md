@@ -47,7 +47,7 @@ The parked buffer is the one that a compaction of new gids protected by accident
 
 ## 4. Proving it
 
-1. **The old corruption, as a test** (`gap/cycle_tests.rs`, `a_slot_moved_alone_is_followed_by_holders_no_pass_is_told_of`). A clone of each band is held where no pass knows of it, the slots are packed, and what the pass vacated is claimed again and zeroed. The clones, the block tables and the records name one place, and the bytes there are the ones it held.
+1. **The old corruption, as a test** (`gap/cycle_tests.rs`, `a_slot_moved_alone_is_followed_by_holders_no_pass_is_told_of`). A clone of each band is held where no pass knows of it, the slots and the records that name them are packed in one pass, and what the pass vacated is claimed again and zeroed. The clones, the block tables and the records name one place, and the bytes there are the ones it held.
 2. The kernel alone, for whole arenas and for single slots, byte for byte (`compact/follow.rs`).
 3. References cloned and dropped on other threads while pieces move, and last drops racing moves (`gid_pool/tests_piece.rs`).
 4. The live and the parked buffers' headers after a move (`types/tests_moved.rs`).

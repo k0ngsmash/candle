@@ -4,17 +4,21 @@
 //! table, with nothing taken while a gap is outstanding, and with a block whose
 //! bands were relocated under its gap quantized afresh rather than installed.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
 use candle::cuda_backend::cudarc::driver::result::{memcpy_dtod_async, memcpy_htod_async};
 use candle::DType;
 
+use super::super::arena::ArenaKey;
+use super::super::backing::global_release_empty_arenas;
 use super::super::bump_arena::enter_arena_window;
 use super::super::compress::band_ptr;
 use super::super::compression_policy::CompressionPolicy;
 use super::super::gid_pool::ChunkGid;
 use super::super::head_gids::HeadGids;
+use super::super::region_pool::{claim_region, lowest_free_region, RegionHandle};
 use super::cycle::{GapCycle, GapSeq};
 use super::demand::GapKind;
 use super::install_tests::{assert_installed, live, live_bands, Live};
@@ -370,22 +374,82 @@ fn stands(l: &Live, gids: &[ChunkGid]) -> Vec<u64> {
         .unwrap()
 }
 
+/// What keeps a layout as [`records_go_high`] made it, until it is let go of.
+struct RecordsHigh {
+    key: ArenaKey,
+    /// The arena the next records go to.
+    arena: usize,
+    /// Every slot of the record arenas that stood before it.
+    filled: Vec<ChunkGid>,
+    /// Every free region below it.
+    ground: Vec<RegionHandle>,
+}
+
+impl RecordsHigh {
+    /// Give the ground back and leave the arena to the sweeps, as any other.
+    fn let_go(self, l: &Live) {
+        l.layers[0].inner.pool.unprotect_arena(self.arena);
+        drop((self.filled, self.ground));
+    }
+}
+
+/// Have `l`'s next records stand in an arena of their own above every free region.
+///
+/// Where a pool's arena stands is decided by what the sweeps before it released, and a
+/// record arena that already stands low is one a pass rightly leaves. So the arenas
+/// there are are filled, the free regions are held, and the new arena's region is fresh
+/// ground.
+fn records_go_high(l: &Live) -> RecordsHigh {
+    let inner = &l.layers[0].inner;
+    let key = l.layers[0].record_layout().unwrap().key;
+    let filled = inner
+        .alloc_chunks_for_key_bulk(key, inner.pool.free_slots(key))
+        .unwrap();
+    let ordinal = l.cuda.cuda_stream().context().ordinal();
+    let mut ground = Vec::new();
+    // A sweep can open further holes, and a claim sweeps when it finds none: until a
+    // sweep has nothing left to release.
+    loop {
+        while lowest_free_region(ordinal).is_some() {
+            let region = claim_region(&l.cuda.cuda_stream()).unwrap();
+            ground.push(region.expect("a free region"));
+        }
+        if global_release_empty_arenas() == 0 {
+            break;
+        }
+    }
+    let arena = inner
+        .claim_fresh_region_then(key, |idx| inner.pool.protect_arena(idx))
+        .unwrap();
+    RecordsHigh {
+        key,
+        arena,
+        filled,
+        ground,
+    }
+}
+
 /// **Slots moved one by one are followed by every holder, told or not, and by every
 /// record.** This is the corruption of September 2026 as a test: a clone of each band
 /// is held where no pass is told of it, the sequence's slots are packed into the ground
 /// another backing left, and everything the pass vacated is claimed again and zeroed.
 /// The clones, the block tables and the records must all name one place, and the bytes
 /// there must be today's. With the records patched in place and each gid its own slot,
-/// a clone went on naming ground that was then another chunk's.
+/// a clone went on naming ground that was then another chunk's. The records move in the
+/// same pass as the bands they name, so each is rewritten where it stood and where it
+/// goes.
 #[test]
 fn a_slot_moved_alone_is_followed_by_holders_no_pass_is_told_of() {
     let policy = CompressionPolicy::new(5);
     let Some(mut l) = live(&policy) else {
         return;
     };
+    let high = records_go_high(&l);
     let mut cycle = GapCycle::new(&l.layers, 1024, None).unwrap();
     run_until_quiet(&mut cycle, &l, &policy);
     l.device.synchronize().unwrap();
+    let record_key = high.key;
+    high.let_go(&l);
     let untold: Vec<ChunkGid> = l
         .layers
         .iter()
@@ -401,12 +465,23 @@ fn a_slot_moved_alone_is_followed_by_holders_no_pass_is_told_of() {
     l.reference.clear();
     l.layers[0].release_empty_arenas().unwrap();
 
+    // Packed, the live arenas stand on the lowest regions, one each: a record arena
+    // among those already would have nowhere to go.
+    let band_arenas: HashSet<usize> = untold.iter().map(ChunkGid::arena_idx).collect();
+    let (rank, records) = l.layers[0].pool_top_rank(record_key).unwrap();
+    assert_eq!(records, 3 * LAYERS, "one arena holds every record");
+    assert!(
+        rank > band_arenas.len(),
+        "the records stand at region {rank}, where a pass leaves them"
+    );
+
     let report = pass(&l, &cycle).unwrap();
     assert_eq!(
         report.arenas_moved, 0,
         "sparse arenas are emptied: {report:?}"
     );
-    assert!(report.moves > 0 && report.records_moved > 0, "{report:?}");
+    assert_eq!(report.records_moved, records, "{report:?}");
+    assert!(report.moves > report.records_moved, "{report:?}");
     // Whatever the pass left is claimed and zeroed, as the next tenants would.
     let next: Vec<ChunkGid> = untold
         .iter()
