@@ -23,12 +23,14 @@ use candle_conversation::projection::Conversation;
 use candle_conversation::substrate::Substrate;
 use cluster::consensus::rendezvous::Weighted;
 use cluster::dial::Connect;
+use cluster::disk::volume_of;
 use cluster::frame::{BuildId, Capacity, MemberState, ModelId};
 use cluster::gateway::Hub;
 use cluster::handshake::GroupKey;
 use cluster::machines::MachineTable;
 use cluster::member::{AppMember, Identity, Link};
 use cluster::pipe::memory::{pair, MemoryRx, MemoryTx};
+use cluster::replicate::{judge, Disk, Verdict};
 use host::cluster::in_flight::InFlight;
 use host::cluster::serve::serve;
 use host::cluster::store::ConversationStore;
@@ -180,8 +182,26 @@ struct Store {
     conv: Conversation,
 }
 
+/// A fresh substrate in the build's own scratch folder, never the system's
+/// temporary one. A member measures the volume its substrate is on and, short
+/// of space, goes into fault mode and holds no lease
+/// (`docs/replicated_substrate.md` §7.7), so a system drive that is nearly full
+/// would fail every test here as a wait that ran out. A volume that is short
+/// all the same is refused by name.
 fn store() -> Store {
-    let dir = TempDir::new().unwrap();
+    let dir = TempDir::new_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let (free, total) = volume_of(dir.path()).expect("the scratch folder is on a volume");
+    let disk = Disk {
+        free,
+        total,
+        write_failed: false,
+    };
+    if let Verdict::Enter(reason) = judge(disk, false) {
+        panic!(
+            "these members would go into fault mode, on the volume of {}: {reason}",
+            dir.path().display()
+        );
+    }
     let mut substrate = Substrate::new();
     let sp =
         SubstratePersistence::open_in_with_substrate(&dir.path().join("substrate"), &mut substrate)

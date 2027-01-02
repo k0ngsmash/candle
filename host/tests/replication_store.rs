@@ -49,8 +49,10 @@ struct Member {
     _dir: TempDir,
 }
 
+/// A member with a fresh substrate in the build's own scratch folder: one on a system drive that is
+/// nearly full goes into fault mode (`docs/replicated_substrate.md` §7.7).
 fn member(hub: &Arc<Hub>) -> Member {
-    let dir = TempDir::new().unwrap();
+    let dir = TempDir::new_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let mut substrate = Substrate::new();
     let sp = SubstratePersistence::open_in_with_substrate(dir.path(), &mut substrate).unwrap();
     let conv = Conversation::from_parts(substrate, sp);
