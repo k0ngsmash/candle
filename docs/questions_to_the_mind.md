@@ -85,5 +85,5 @@ says that a mind is there: a tower for which nobody asks has every question clos
 A question costs a turn of a model that all characters share. It is asked where three things hold:
 the outcome matters, it depends on what the mind knows and the program does not (friends, plans, the
 journal, what others said), and there is time for it. What to aim at, when to heal and where to step
-stay with the program. A program asks again only when the situation has changed: at most three open
-at once and thirty in ten minutes for each character, and what is over that gets the fallback.
+stay with the program. A program asks again only when the situation has changed: at most six open
+at once and ten in a minute for each character, and what is over that gets the fallback.
