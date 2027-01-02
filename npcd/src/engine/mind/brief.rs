@@ -20,16 +20,24 @@ const WELL: &str =
     "(Think in one short paragraph, the decision first: what you do now, why, and what speaks \
      against it. Do not go over what you have read.)";
 
-/// The line that asks a turn of `thinking` to be brief.
+/// The line of a turn on which much hangs.
+const THROUGH: &str =
+    "(Much hangs on this. Think it through before you act: what is at stake and for whom, what \
+     you know and what you only assume, two or three ways to go that differ, what each costs \
+     and what speaks against it, what the others will do then. Then choose one, and say what \
+     would change your mind. Do not go over what you have read.)";
+
+/// The line that says how a turn of `thinking` is thought about.
 pub(super) fn asks(thinking: Deliberation) -> Option<&'static str> {
     match thinking {
         Deliberation::Quick => Some(A_LITTLE),
         Deliberation::Balanced => Some(WELL),
-        Deliberation::None | Deliberation::Deep | Deliberation::Exhaustive => None,
+        Deliberation::Deep => Some(THROUGH),
+        Deliberation::None | Deliberation::Exhaustive => None,
     }
 }
 
-/// What a turn reads, `read`, with the line that asks it to be brief under it.
+/// What a turn reads, `read`, with the line that says how it is thought about under it.
 pub(super) fn asked(read: &str, thinking: Deliberation) -> String {
     match asks(thinking) {
         Some(line) if read.trim().is_empty() => line.to_string(),
@@ -41,7 +49,7 @@ pub(super) fn asked(read: &str, thinking: Deliberation) -> String {
 /// What a turn read, `read`, without that line.
 pub(super) fn unasked(read: &str) -> &str {
     let read = read.trim();
-    [A_LITTLE, WELL]
+    [A_LITTLE, WELL, THROUGH]
         .iter()
         .find_map(|line| read.strip_suffix(line))
         .unwrap_or(read)
@@ -54,7 +62,8 @@ fn room(thinking: Deliberation) -> Option<(i32, i32)> {
     match thinking {
         Deliberation::Quick => Some((384, 512)),
         Deliberation::Balanced => Some((768, 1024)),
-        Deliberation::None | Deliberation::Deep | Deliberation::Exhaustive => None,
+        Deliberation::Deep => Some((2048, 2560)),
+        Deliberation::None | Deliberation::Exhaustive => None,
     }
 }
 
@@ -76,10 +85,15 @@ mod tests {
     /// **The line stands last, and is taken off again whole**, whatever stands before it.
     #[test]
     fn a_turn_that_thinks_is_asked_to_be_brief() {
-        for thinking in [Deliberation::Quick, Deliberation::Balanced] {
+        let levels = [
+            (Deliberation::Quick, "(Think in one"),
+            (Deliberation::Balanced, "(Think in one"),
+            (Deliberation::Deep, "(Much hangs on this."),
+        ];
+        for (thinking, begins) in levels {
             let asked_of = asked("Ann speaks.\n", thinking);
             assert!(
-                asked_of.starts_with("Ann speaks.\n\n(Think in one"),
+                asked_of.starts_with(&format!("Ann speaks.\n\n{begins}")),
                 "{asked_of}"
             );
             assert_eq!(unasked(&asked_of), "Ann speaks.");
@@ -94,7 +108,12 @@ mod tests {
     #[test]
     fn a_thought_that_runs_on_is_closed() {
         let dial = |t: Deliberation| SamplingConfig::default().with_think_mode(t.mode(), 4096);
-        for (thinking, clause) in [(Deliberation::Quick, 384), (Deliberation::Balanced, 768)] {
+        let levels = [
+            (Deliberation::Quick, 384),
+            (Deliberation::Balanced, 768),
+            (Deliberation::Deep, 2048),
+        ];
+        for (thinking, clause) in levels {
             let (had, has) = (dial(thinking), closes(dial(thinking), thinking));
             assert_eq!(has.graceful_segment_close_after, clause);
             assert!(has.force_segment_close_after < had.graceful_segment_close_after);

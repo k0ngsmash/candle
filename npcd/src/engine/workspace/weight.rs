@@ -2,9 +2,9 @@
 //! (`docs/world_workspace.md` §6.2).
 //!
 //! What woke it says it: a rest that was over asks for nothing, what it has to decide
-//! about asks for thought, and what cannot wait asks for an answer at once. What the
-//! programs of a world print when it cannot wait, or when nothing was the matter, the
-//! world's file says ([`WakeWords`]).
+//! about asks for thought, what much hangs on asks for a long one, and what cannot wait
+//! asks for an answer at once. What the programs of a world print when it cannot wait,
+//! when nothing was the matter, or when much hangs on it, the world's file says ([`WakeWords`]).
 
 use serde::Deserialize;
 use serde_json::{from_value, Value};
@@ -24,6 +24,8 @@ pub struct WakeWords {
     pub quick: Vec<String>,
     /// Nothing was the matter.
     pub off: Vec<String>,
+    /// Much hangs on it, and it can wait for a long thought.
+    pub deep: Vec<String>,
 }
 
 impl WakeWords {
@@ -49,6 +51,8 @@ pub enum Weight {
     Something,
     /// Something to decide about.
     Decision,
+    /// Something to decide about on which much hangs.
+    Grave,
     /// It cannot wait.
     Hurry,
 }
@@ -59,6 +63,7 @@ impl Weight {
             Weight::Nothing => Deliberation::None,
             Weight::Something | Weight::Hurry => Deliberation::Quick,
             Weight::Decision => Deliberation::Balanced,
+            Weight::Grave => Deliberation::Deep,
         }
     }
 
@@ -71,6 +76,9 @@ impl Weight {
         let adds = || said().any(|l| !l.starts_with(GOES_ON) && !holds(l, &words.off));
         if e.lines.iter().any(|l| holds(l, &words.quick)) {
             return Weight::Hurry;
+        }
+        if e.lines.iter().any(|l| holds(l, &words.deep)) {
+            return Weight::Grave;
         }
         match e.how {
             How::Panic | How::Error => Weight::Decision,
@@ -104,7 +112,7 @@ mod tests {
     use crate::engine::event::{Addressed, Salience};
 
     fn words() -> WakeWords {
-        let file = json!({"quick": ["FIRE:"], "off": ["the time is up"]});
+        let file = json!({"quick": ["FIRE:"], "off": ["the time is up"], "deep": ["WAR:"]});
         WakeWords::of(Some(&file)).unwrap()
     }
 
@@ -151,6 +159,17 @@ mod tests {
         );
         assert_eq!(end("error", &[], false), Deliberation::Balanced);
         assert_eq!(end("done", &["counted 9"], false), Deliberation::Quick);
+    }
+
+    /// **What much hangs on is thought through**, whatever else stands beside it, unless
+    /// something cannot wait.
+    #[test]
+    fn a_grave_matter_is_thought_through() {
+        let war = "WAR: the Reds have declared it";
+        let both = ["count calls: FIRE: shelf 4", war];
+        assert_eq!(end("done", &["Ann wrote", war], true), Deliberation::Deep);
+        assert_eq!(end("panic", &[war], false), Deliberation::Deep);
+        assert_eq!(end("done", &both, true), Deliberation::Quick);
     }
 
     /// Somebody who speaks and a task that is due are thought about, and what merely

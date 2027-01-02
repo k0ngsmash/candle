@@ -373,6 +373,7 @@ How one ended is `job`, `how` (`done`, `panic`, `error`, `stopped`), `after_s`, 
   | A rest that is over, and nothing else: it was stopped, or ended with nothing the matter | not at all |
   | The same, with a line more on how things stand; another program that came to its end, something that happened, or nothing new | a little |
   | `panic`, `error` or `pressing`; a rest that ended by saying what was the matter; somebody who speaks or writes to it; a task that is due; news that press | well |
+  | A line with one of the world's `deep` words | at length, as much hangs on it |
   | A line with one of the world's `quick` words | a little, as it cannot wait |
 
   A rest is a program that `waits`. What was the matter stands before the line that begins with `still running:`,
@@ -385,13 +386,15 @@ How one ended is `job`, `how` (`done`, `panic`, `error`, `stopped`), `after_s`, 
   thinking:
     quick: ["FIRE:"]            # a line that holds one cannot wait for a long thought
     off: ["the time is up"]     # a line that holds one says that nothing was the matter
+    deep: ["has declared war"]  # a line that holds one is worth a long thought
   ```
 
 - **A turn ends with a line that asks for a short thought,** the decision first and nothing of what was read said
-  again: a sentence or three where it thinks a little, a paragraph where it thinks well. The system prompt asks for
+  again: a sentence or three where it thinks a little, a paragraph where it thinks well. Where it thinks at length the line
+  asks what is at stake, for ways that differ and what speaks against each, and for a choice. The system prompt asks for
   the same, 30,000 tokens before. Of what eight such characters decoded on 2 January 2027 two thirds was thinking,
   and much of that an account of what had just been read. A thought that runs on all the same is closed at the
-  next clause after 384 tokens, or after 768.
+  next clause after 384 tokens, after 768, or after 2,048.
 - **A job in front is a job as any other** that npcd waits for, in calls of a minute at the most. So it outlives
   a restart of either side: npcd asks `list` when it comes back, and waits again. The character is called once,
   since the answer it waited for was lost.
